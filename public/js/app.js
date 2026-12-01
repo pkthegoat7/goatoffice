@@ -1,12 +1,12 @@
 // GoatOffice - cena 3D, painel e conexão com o servidor.
 import * as THREE from '../vendor/three.module.min.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { CSS3DRenderer, CSS3DObject } from '../vendor/CSS3DRenderer.js';
 import { construirEscritorio } from './escritorio.js';
 import { Boneco } from './boneco.js';
 import { infoTipo, nomeTipo, textoAtividade, ESTADOS, LUGARES, TIPOS } from './tipos.js';
 import { iniciarDemo } from './demo.js';
 import { carregarModelos } from './modelos.js';
+import { criarLousa } from './lousa.js';
 
 const $ = (s) => document.querySelector(s);
 // vista de diorama: de frente e um pouco de cima
@@ -137,7 +137,7 @@ function redimensionar() {
   const w = el.cena.clientWidth, h = el.cena.clientHeight;
   larg = w; alt = h;
   renderer.setSize(w, h, false);
-  if (cssRenderer) { cssRenderer.setSize(w, h); if (quadro3d.aberto) reenquadrarQuadro(); }
+  if (quadro3d.aberto) reenquadrarQuadro();
   camera.aspect = w / Math.max(1, h);
   camera.updateProjectionMatrix();
   if (!enquadrado && w > 0) {
@@ -204,8 +204,8 @@ let seguindo = false;
 let primeiraCarga = true;
 let ultimoEstado = [];
 // quadro de projetos espacial (declarado cedo: redimensionar() usa)
-let cssRenderer = null, cenaCss = null, objQuadro = null, voo = null;
-const quadro3d = { aberto: false, pagina: 0, porPagina: 1, volta: null, limites: null, dims: null };
+let lousa = null, voo = null;
+const quadro3d = { aberto: false, pagina: 0, paginas: 1, porPagina: 1, volta: null, limites: null, dims: null, revelar: 0 };
 let ultimosProjetos = []; // resumo por projeto vindo do servidor (tokens e tarefas)
 
 function pontoLivre(lista) {
@@ -620,14 +620,17 @@ function dadosDoQuadro() {
   return [...mapa.entries()].sort((x, y) => (y[1].agentes.length - x[1].agentes.length) || x[0].localeCompare(y[0]));
 }
 
-// O quadro de projetos aparece NO próprio quadro branco da parede: a câmera voa
-// até ficar de frente e um painel HTML posicionado em 3D (CSS3DRenderer) cobre o
-// quadro. O painel é medido para ficar em tamanho real de tela (texto nítido e
-// legível); por ser HTML, os botões funcionam com mouse, toque e teclado.
+// O quadro de projetos é escrito NO próprio quadro branco da parede: a câmera voa
+// até ficar de frente e o conteúdo é desenhado como textura do quadro (lousa.js),
+// com a moldura e a parede em volta. Os botões desenhados respondem ao clique
+// (raycast). Para teclado e leitor de tela existe o mesmo conteúdo em HTML, fora
+// da vista, cujos botões mostram o foco desenhado no quadro. Sem 3D, esse HTML
+// aparece como painel comum.
 const reduzirMovimento = window.matchMedia('(prefers-reduced-motion: reduce)');
 const painelQuadro = document.createElement('section');
 painelQuadro.className = 'quadro3d';
 painelQuadro.id = 'quadro';
+painelQuadro.hidden = true;
 painelQuadro.setAttribute('role', 'dialog');
 painelQuadro.setAttribute('aria-modal', 'false');
 painelQuadro.setAttribute('aria-labelledby', 'quadro-titulo');
@@ -639,13 +642,13 @@ painelQuadro.innerHTML = `<div class="q3-caixa">
     </div>
     <button type="button" class="botao q3-voltar" id="fechar-quadro">Voltar ao escritório</button>
   </header>
-  <div class="q3-conteudo" id="quadro-conteudo" tabindex="0" aria-label="Projetos"></div>
+  <div class="q3-conteudo" id="quadro-conteudo" aria-label="Projetos"></div>
   <footer class="q3-rodape">
     <p class="q3-nota">Só aparecem contagens: o texto das tarefas e das conversas não sai do seu computador. Tokens lidos dos registros do Claude Code, sem estimativa de custo.</p>
     <div class="q3-paginas" id="q3-paginas">
-      <button type="button" class="botao" id="q3-ant" aria-label="Projetos anteriores">◀</button>
+      <button type="button" class="botao" id="q3-ant" aria-label="Página anterior do quadro">◀</button>
       <span id="q3-pag" aria-live="polite"></span>
-      <button type="button" class="botao" id="q3-prox" aria-label="Próximos projetos">▶</button>
+      <button type="button" class="botao" id="q3-prox" aria-label="Próxima página do quadro">▶</button>
     </div>
   </footer>
 </div>`;
@@ -655,47 +658,106 @@ el.fecharQuadro = painelQuadro.querySelector('#fechar-quadro');
 const pag = { caixa: painelQuadro.querySelector('#q3-paginas'), ant: painelQuadro.querySelector('#q3-ant'), prox: painelQuadro.querySelector('#q3-prox'), texto: painelQuadro.querySelector('#q3-pag') };
 
 if (ok3d) {
-  cssRenderer = new CSS3DRenderer();
-  cssRenderer.domElement.className = 'camada-quadro';
-  el.cena.append(cssRenderer.domElement);
-  cenaCss = new THREE.Scene();
-  objQuadro = new CSS3DObject(painelQuadro);
-  objQuadro.visible = false;
-  cenaCss.add(objQuadro);
-  cssRenderer.setSize(Math.max(1, larg), Math.max(1, alt));
+  painelQuadro.classList.add('acessivel');
+  lousa = criarLousa(escritorio.quadro.tela, escritorio.quadro);
+  // foco do teclado nos botões HTML aparece desenhado nos botões do quadro
+  // (só quando quem está usando é o teclado; abrir com o mouse não desenha o contorno)
+  let usandoTeclado = false;
+  window.addEventListener('keydown', () => { usandoTeclado = true; }, true);
+  window.addEventListener('pointerdown', () => { usandoTeclado = false; }, true);
+  const ligar = [[el.fecharQuadro, 'voltar'], [pag.ant, 'anterior'], [pag.prox, 'proxima']];
+  for (const [b, id] of ligar) {
+    b.addEventListener('focus', () => lousa.definirFoco(usandoTeclado ? id : null));
+    b.addEventListener('blur', () => lousa.definirFoco(null));
+  }
 } else {
   // sem 3D: o mesmo painel, solto sobre a área da cena
   painelQuadro.classList.add('plano');
-  painelQuadro.hidden = true;
-  el.cena.append(painelQuadro);
+  el.quadroConteudo.tabIndex = 0;
+}
+el.cena.append(painelQuadro);
+
+// o que o quadro desenha: só números e rótulos curtos (os mesmos do cartão HTML)
+function modeloProjeto(nome, { resumo, agentes: lista }) {
+  const ultima = Math.max(resumo ? resumo.ate || 0 : 0, ...lista.map((a) => a.dados.ultimaAtividade || 0));
+  const t = resumo && resumo.tarefas;
+  let tarefasTexto = '';
+  if (t && t.total > 0) {
+    const partes = [`${numero.format(t.concluidas)} de ${numero.format(t.total)} ${t.total === 1 ? 'tarefa concluída' : 'tarefas concluídas'}`];
+    if (t.andamento) partes.push(`${numero.format(t.andamento)} em andamento`);
+    if (t.listas > 1) partes.push(`somando ${t.listas} listas`);
+    tarefasTexto = partes.join(' · ');
+  }
+  const cont = { trabalhando: 0, pensando: 0, descansando: 0 };
+  for (const a of lista) if (cont[a.dados.estado] !== undefined) cont[a.dados.estado]++;
+  const est = Object.entries(cont).filter(([, n]) => n).map(([k, n]) => `${n} ${ESTADOS[k].nome.toLowerCase()}`);
+  let tokens = null, periodo = '';
+  if (resumo && resumo.tokens) {
+    const k = resumo.tokens;
+    tokens = [['Entrada', k.entrada], ['Saída', k.saida], ['Gravação de cache', k.cacheGravacao], ['Leitura de cache', k.cacheLeitura], ['Total', k.total, true]]
+      .map(([r, v, total]) => [r, numero.format(v || 0), !!total]);
+    const sess = `${resumo.sessoes} ${resumo.sessoes === 1 ? 'sessão' : 'sessões'}${resumo.subagentes ? ` + ${resumo.subagentes} ${resumo.subagentes === 1 ? 'subagente' : 'subagentes'}` : ''}`;
+    periodo = `Período: ${sess}, ${resumo.desde ? `de ${dataHora.format(resumo.desde)} até ${dataHora.format(resumo.ate || resumo.desde)}` : 'ainda sem respostas registradas'}.`;
+  }
+  return {
+    nome,
+    ultima: ultima ? tempoDesde(ultima) : '',
+    agentes: lista.slice(0, MAX_AGENTES_CARTAO).map((a) => {
+      const d = a.dados;
+      const e = ESTADOS[d.estado] ? d.estado : 'saindo';
+      return { titulo: d.principal ? 'Principal' : nomeTipo(d.tipo), atividade: textoAtividade(d), estado: e, estadoNome: ESTADOS[e].nome, cor: corUI(a.info) };
+    }),
+    maisAgentes: Math.max(0, lista.length - MAX_AGENTES_CARTAO),
+    tarefas: t && t.total > 0 ? t : null,
+    tarefasTexto,
+    agoraTexto: est.length ? `Agora: ${est.join(', ')}.` : '',
+    tokens, periodo, somando: !!(resumo && resumo.somando),
+  };
 }
 
 let assinaturaQuadro = '';
 function preencherQuadro(forcar = false) {
   const todos = dadosDoQuadro();
-  const porPagina = quadro3d.porPagina;
-  const paginas = Math.max(1, Math.ceil(todos.length / porPagina));
-  quadro3d.pagina = Math.min(quadro3d.pagina, paginas - 1);
-  const dados = todos.slice(quadro3d.pagina * porPagina, (quadro3d.pagina + 1) * porPagina);
-  const assinatura = JSON.stringify([quadro3d.pagina, porPagina, todos.length, dados.map(([n, p]) => [n, p.resumo, p.agentes.map((a) => [a.id, a.dados.estado, a.dados.ferramenta, a.dados.rotulo])]), Math.floor(Date.now() / 30000)]);
+  const aviso = el.conexao.dataset.tipo === 'erro' ? 'Sem conexão com o servidor: mostrando os últimos dados recebidos.' : '';
+  const assinatura = JSON.stringify([quadro3d.pagina, quadro3d.porPagina, aviso, todos.map(([n, p]) => [n, p.resumo, p.agentes.map((a) => [a.id, a.dados.estado, a.dados.ferramenta, a.dados.rotulo])]), Math.floor(Date.now() / 30000)]);
   if (!forcar && assinatura === assinaturaQuadro) return;
   assinaturaQuadro = assinatura;
-  el.quadroConteudo.style.setProperty('--colunas', String(Math.max(1, Math.min(porPagina, dados.length || 1))));
+  let dados, paginas;
+  if (lousa) {
+    const r = lousa.desenhar({ projetos: todos.map(([n, p]) => modeloProjeto(n, p)), pagina: quadro3d.pagina, aviso });
+    quadro3d.pagina = r.pagina;
+    paginas = r.paginas;
+    dados = todos.filter(([n]) => r.nomes.includes(n));
+  } else {
+    const porPagina = quadro3d.porPagina;
+    paginas = Math.max(1, Math.ceil(todos.length / porPagina));
+    quadro3d.pagina = Math.min(quadro3d.pagina, paginas - 1);
+    dados = todos.slice(quadro3d.pagina * porPagina, (quadro3d.pagina + 1) * porPagina);
+  }
+  quadro3d.paginas = paginas;
+  el.quadroConteudo.style.setProperty('--colunas', String(Math.max(1, Math.min(quadro3d.porPagina, dados.length || 1))));
   const rolagem = el.quadroConteudo.scrollTop;
   const frag = document.createDocumentFragment();
   if (!dados.length) {
     frag.append(criar('p', 'quadro-vazio', 'Nenhum projeto com agentes no escritório agora. Quando você usar o Claude Code, os projetos aparecem aqui.'));
   }
-  dados.forEach(([nome, p], i) => { const c = cartaoProjeto(nome, p); c.style.setProperty('--i', String(i)); frag.append(c); });
+  dados.forEach(([nome, p]) => frag.append(cartaoProjeto(nome, p)));
   el.quadroConteudo.replaceChildren(frag);
   el.quadroConteudo.scrollTop = rolagem;
   pag.caixa.hidden = paginas <= 1;
   pag.texto.textContent = `Página ${quadro3d.pagina + 1} de ${paginas}`;
-  pag.ant.disabled = quadro3d.pagina === 0;
-  pag.prox.disabled = quadro3d.pagina >= paginas - 1;
+  // aria-disabled (e não disabled) para o foco do teclado não se perder na última página
+  pag.ant.setAttribute('aria-disabled', String(quadro3d.pagina === 0));
+  pag.prox.setAttribute('aria-disabled', String(quadro3d.pagina >= paginas - 1));
 }
-pag.ant.addEventListener('click', () => { quadro3d.pagina = Math.max(0, quadro3d.pagina - 1); preencherQuadro(true); });
-pag.prox.addEventListener('click', () => { quadro3d.pagina += 1; preencherQuadro(true); });
+function mudarPagina(d) {
+  const nova = Math.max(0, Math.min(quadro3d.paginas - 1, quadro3d.pagina + d));
+  if (nova === quadro3d.pagina) return;
+  quadro3d.pagina = nova;
+  preencherQuadro(true);
+}
+pag.ant.addEventListener('click', () => mudarPagina(-1));
+pag.prox.addEventListener('click', () => mudarPagina(1));
 
 const MAX_AGENTES_CARTAO = 4;
 function cartaoProjeto(nome, { resumo, agentes: lista }) {
@@ -791,33 +853,34 @@ function cartaoProjeto(nome, { resumo, agentes: lista }) {
 }
 
 // ---- enquadramento e voo da câmera ----
-// O painel cobre o quadro branco; em janela estreita ele fica mais alto que o
-// quadro (como um painel flutuante) para o texto continuar grande.
+// Tela larga: a câmera mostra o quadro inteiro com a moldura e um pouco de parede.
+// Tela estreita: chega mais perto (o quadro ocupa a altura) e o conteúdo é escrito
+// só no trecho do meio que aparece, em uma coluna, para o texto continuar legível.
+const MOLDURA = { w: 5.6, h: 2.3 }; // quadro + moldura + respiro, em unidades da cena
 function medirQuadro() {
   const w = Math.max(1, larg), h = Math.max(1, alt);
   const asp = w / h;
-  const A = Math.min(2.86, Math.max(0.55, asp));
-  const Hw = Math.min(3.4, Math.max(1.82, 5.2 / A));
-  const Ww = Math.min(5.2, Hw * A);
-  const c = escritorio.quadro.alvo.getWorldPosition(new THREE.Vector3());
-  const centro = new THREE.Vector3(c.x, Math.max(c.y, Hw / 2 + 0.3), c.z + 0.03);
   const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const dist = Math.max((Hw / 2) / tanV, (Ww / 2) / (tanV * asp)) / 0.94;
-  const pxPorUnidade = (h / 2) / (dist * tanV);
-  return { Ww, Hw, centro, dist, larguraPx: Math.round(Ww * pxPorUnidade), alturaPx: Math.round(Hw * pxPorUnidade) };
+  const { largura: BW, altura: BH } = escritorio.quadro;
+  const centro = escritorio.quadro.tela.getWorldPosition(new THREE.Vector3());
+  let vistaH = Math.max(MOLDURA.h, MOLDURA.w / asp);
+  let ppu = h / vistaH;
+  let trecho = BW;
+  if (BW * ppu < 700) {
+    vistaH = 2.2;
+    ppu = h / vistaH;
+    trecho = Math.min(BW, vistaH * asp - 0.24);
+  }
+  const x0 = ((BW - trecho) / 2) * ppu;
+  return { centro, dist: vistaH / 2 / tanV, ppu, x0, x1: x0 + trecho * ppu, meiaVista: (vistaH * asp) / 2 };
 }
 function aplicarMedidas(m) {
   quadro3d.dims = m;
-  painelQuadro.style.width = `${m.larguraPx}px`;
-  painelQuadro.style.height = `${m.alturaPx}px`;
-  painelQuadro.classList.toggle('estreito', m.larguraPx < 640);
-  objQuadro.position.copy(m.centro);
-  objQuadro.scale.setScalar(m.Ww / m.larguraPx);
-  quadro3d.porPagina = Math.max(1, Math.min(4, Math.floor((m.larguraPx - 36) / 300)));
+  lousa.configurar({ ppu: m.ppu, x0: m.x0, x1: m.x1, dpr: renderer.getPixelRatio(), maxTextura: Math.min(4096, renderer.capabilities.maxTextureSize) });
 }
 function posicaoDeLeitura(m) { return m.centro.clone().add(new THREE.Vector3(0, 0, m.dist)); }
 function reenquadrarQuadro() {
-  if (!objQuadro) return;
+  if (!lousa) return;
   const m = medirQuadro();
   aplicarMedidas(m);
   if (voo && voo.indo) { voo.p1.copy(posicaoDeLeitura(m)); voo.t1.copy(m.centro); }
@@ -827,16 +890,34 @@ function reenquadrarQuadro() {
 
 function voar(p1, t1, ms, indo, fim) {
   if (reduzirMovimento.matches) ms = 0;
-  voo = { p0: camera.position.clone(), t0: controls.target.clone(), p1: p1.clone(), t1: t1.clone(), ini: performance.now(), ms, indo, fim };
+  voo = { p0: camera.position.clone(), t0: controls.target.clone(), p1: p1.clone(), t1: t1.clone(), ini: performance.now(), ms, indo, fim, x: 0 };
   if (!ms) passoVoo(performance.now());
 }
 function passoVoo(agora) {
   if (!voo) return;
   const x = voo.ms ? Math.min(1, (agora - voo.ini) / voo.ms) : 1;
+  voo.x = x;
   const k = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; // suave no começo e no fim
   camera.position.lerpVectors(voo.p0, voo.p1, k);
   controls.target.lerpVectors(voo.t0, voo.t1, k);
   if (x >= 1) { const f = voo.fim; voo = null; if (f) f(); }
+}
+
+// o conteúdo "aparece escrito" no fim da ida e some no começo da volta
+// (com reduzir movimento o voo é instantâneo, então troca de uma vez)
+function atualizarRevelar() {
+  if (!lousa) return;
+  let r = quadro3d.aberto ? 1 : 0;
+  if (voo) r = voo.indo ? Math.min(1, Math.max(0, (voo.x - 0.45) / 0.45)) : Math.max(0, 1 - voo.x / 0.35);
+  r = Math.round(r * 40) / 40;
+  if (r === quadro3d.revelar) return;
+  quadro3d.revelar = r;
+  const tela = escritorio.quadro.tela;
+  const mat = tela.material;
+  const transp = r < 1;
+  if (mat.transparent !== transp) { mat.transparent = transp; mat.needsUpdate = true; }
+  mat.opacity = r;
+  tela.visible = r > 0;
 }
 
 let focoAntesDoQuadro = null;
@@ -846,9 +927,9 @@ function abrirQuadro() {
   focoAntesDoQuadro = document.activeElement;
   el.abrirQuadro.setAttribute('aria-expanded', 'true');
   quadro3d.pagina = 0;
+  painelQuadro.hidden = false;
   if (!ok3d) {
     quadro3d.porPagina = 1;
-    painelQuadro.hidden = false;
     preencherQuadro(true);
     el.fecharQuadro.focus();
     return;
@@ -864,18 +945,11 @@ function abrirQuadro() {
   el.cena.classList.add('com-quadro');
   escritorio.quadro.realce.visible = false;
   renderer.domElement.style.cursor = '';
+  renderer.domElement.title = '';
   const m = medirQuadro();
   aplicarMedidas(m);
   preencherQuadro(true);
-  objQuadro.visible = true;
-  painelQuadro.classList.remove('saindo', 'entrando');
-  void painelQuadro.offsetWidth; // reinicia a animação de entrada
-  painelQuadro.classList.add('entrando');
-  clearTimeout(quadro3d.timerEntrada);
-  // depois da entrada, para de animar (a lista se atualiza ao vivo sem piscar)
-  quadro3d.timerEntrada = setTimeout(() => painelQuadro.classList.remove('entrando'), reduzirMovimento.matches ? 0 : 1800);
   voar(posicaoDeLeitura(m), m.centro, 1100, true, null);
-  cssRenderer.render(cenaCss, camera);
   el.fecharQuadro.focus({ preventScroll: true });
 }
 
@@ -887,14 +961,13 @@ function fecharQuadro() {
   focoAntesDoQuadro = null;
   const devolverFoco = () => { if (volta && volta.focus && volta !== document.body && document.contains(volta)) volta.focus({ preventScroll: true }); };
   if (document.activeElement && painelQuadro.contains(document.activeElement)) document.activeElement.blur();
-  if (!ok3d) { painelQuadro.hidden = true; devolverFoco(); return; }
-  painelQuadro.classList.add('saindo');
+  painelQuadro.hidden = true;
+  if (!ok3d) { devolverFoco(); return; }
+  lousa.definirHover(null);
+  renderer.domElement.style.cursor = '';
   const v = quadro3d.volta || { pos: CAM_INICIAL.clone(), alvo: ALVO_INICIAL.clone() };
   voar(v.pos, v.alvo, 950, false, () => {
     if (quadro3d.aberto) return;
-    objQuadro.visible = false;
-    cssRenderer.render(cenaCss, camera);
-    painelQuadro.classList.remove('entrando', 'saindo');
     const l = quadro3d.limites;
     if (l) { controls.minDistance = l.min; controls.maxPolarAngle = l.polar; controls.enableDamping = l.amortecer; }
     controls.enabled = true;
@@ -911,16 +984,33 @@ el.abrirQuadro.addEventListener('click', () => (quadro3d.aberto ? fecharQuadro()
 el.fecharQuadro.addEventListener('click', fecharQuadro);
 setInterval(() => { if (quadro3d.aberto) preencherQuadro(); }, 5000);
 
+// botões desenhados no quadro
+function acionarControle(id) {
+  if (id === 'voltar') fecharQuadro();
+  else if (id === 'anterior') mudarPagina(-1);
+  else if (id === 'proxima') mudarPagina(1);
+}
+
 // clique nos bonecos e no quadro branco
 if (ok3d) {
   const ray = new THREE.Raycaster();
   const ponteiro = new THREE.Vector2();
   let inicio = null;
-  const mirar = (e) => {
+  const apontar = (e) => {
     const r = renderer.domElement.getBoundingClientRect();
     ponteiro.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ponteiro, camera);
+  };
+  const mirar = (e) => {
+    apontar(e);
     return ray.intersectObjects([...[...agentes.values()].map((a) => a.boneco.alvo), escritorio.quadro.alvo], false)[0];
+  };
+  // com o quadro aberto: qual botão desenhado está sob o ponteiro? (fora = null; no quadro sem botão = '')
+  const mirarLousa = (e) => {
+    apontar(e);
+    const hit = ray.intersectObject(escritorio.quadro.tela, false)[0];
+    if (hit) return lousa.tocar(hit.uv) || '';
+    return ray.intersectObject(escritorio.quadro.alvo, false)[0] ? '' : null;
   };
   let sobreQuadro = false;
   const realcar = (sim) => {
@@ -932,14 +1022,26 @@ if (ok3d) {
   };
   renderer.domElement.addEventListener('pointerdown', (e) => { inicio = [e.clientX, e.clientY]; realcar(false); });
   renderer.domElement.addEventListener('pointermove', (e) => {
-    if (e.buttons || e.pointerType === 'touch' || quadro3d.aberto) return; // arrastando a câmera ou lendo o quadro: não realça
+    if (e.buttons || e.pointerType === 'touch') return; // arrastando a câmera: não realça
+    if (quadro3d.aberto) {
+      if (voo) return;
+      const id = mirarLousa(e);
+      lousa.definirHover(id || null);
+      renderer.domElement.style.cursor = id ? 'pointer' : '';
+      return;
+    }
     const hit = mirar(e);
     realcar(!!hit && hit.object === escritorio.quadro.alvo);
   });
-  renderer.domElement.addEventListener('pointerleave', () => realcar(false));
+  renderer.domElement.addEventListener('pointerleave', () => { realcar(false); if (lousa) lousa.definirHover(null); });
   renderer.domElement.addEventListener('pointerup', (e) => {
     if (!inicio || Math.hypot(e.clientX - inicio[0], e.clientY - inicio[1]) > 6) return; // foi arraste, não clique
-    if (quadro3d.aberto) { fecharQuadro(); return; } // clique fora do quadro: volta
+    if (quadro3d.aberto) {
+      const id = mirarLousa(e);
+      if (id === null) fecharQuadro(); // clique fora do quadro: volta
+      else if (id) acionarControle(id);
+      return;
+    }
     const hit = mirar(e);
     if (hit && hit.object === escritorio.quadro.alvo) abrirQuadro();
     else if (hit) selecionar(hit.object.userData.agenteId, false);
@@ -1029,7 +1131,11 @@ function quadroInterno() {
     } else if (ag.opacidade < 1) {
       ag.opacidade = Math.min(1, ag.opacidade + dt * 1.5);
     }
-    b.definirOpacidade(Math.round(ag.opacidade * 20) / 20);
+    // quem está entre a câmera e o quadro some enquanto o quadro está sendo lido
+    const naFrente = quadro3d.revelar > 0 && quadro3d.dims && pos.z > quadro3d.dims.centro.z - 0.3 && pos.z < quadro3d.dims.centro.z + quadro3d.dims.dist + 0.6 && Math.abs(pos.x - quadro3d.dims.centro.x) < quadro3d.dims.meiaVista + 0.8;
+    b.definirOpacidade(Math.round(ag.opacidade * (naFrente ? 1 - quadro3d.revelar : 1) * 20) / 20);
+    const some = naFrente && quadro3d.revelar >= 1; // some de vez (anel e sombra no chão também)
+    if (b.raiz.visible === some) b.raiz.visible = !some;
 
     // etiqueta: só escreve no DOM o que mudou (evita recalcular estilo a cada quadro)
     if (ag.etiqueta && etiquetasVisiveis) {
@@ -1087,13 +1193,13 @@ function quadroInterno() {
     if (Math.abs(nd - zoomAlvo) < 0.05) zoomAlvo = null;
   }
   passoVoo(performance.now());
+  atualizarRevelar();
   controls.target.x = Math.max(-14, Math.min(12, controls.target.x));
   controls.target.z = Math.max(-8, Math.min(8, controls.target.z));
   controls.target.y = Math.max(0, Math.min(3, controls.target.y));
   controls.update();
   const tRender = performance.now();
   renderer.render(scene, camera);
-  if (objQuadro && objQuadro.visible) cssRenderer.render(cenaCss, camera);
   const tFim = performance.now();
   medir(medidas.logica, tRender - tIni);
   medir(medidas.render, tFim - tRender);
@@ -1171,4 +1277,12 @@ function quadroNaTela() {
   const r = renderer.domElement.getBoundingClientRect();
   return { x: r.left + (p.x * 0.5 + 0.5) * r.width, y: r.top + (-p.y * 0.5 + 0.5) * r.height };
 }
-window.__goatoffice = { diagnostico, vitrine, quadroNaTela,camera: (px, py, pz, tx, ty, tz) => { focoAlvo = null; zoomAlvo = null; seguindo = false; camera.position.set(px, py, pz); controls.target.set(tx, ty, tz); controls.update(); }, get total() { return agentes.size; }, get gpu() { return { ...gpuInfo, qualidade }; }, get modelos() { return modelosUsados; }, get quadro() { return { aberto: quadro3d.aberto, voando: !!voo, pagina: quadro3d.pagina, porPagina: quadro3d.porPagina }; }, abrirQuadro, fecharQuadro };
+// posição na tela de um botão desenhado no quadro aberto ('voltar', 'anterior', 'proxima')
+function controleNaTela(id) {
+  const p = lousa && lousa.centroDe(id);
+  if (!p) return null;
+  escritorio.quadro.tela.localToWorld(p).project(camera);
+  const r = renderer.domElement.getBoundingClientRect();
+  return { x: r.left + (p.x * 0.5 + 0.5) * r.width, y: r.top + (-p.y * 0.5 + 0.5) * r.height };
+}
+window.__goatoffice = { diagnostico, vitrine, quadroNaTela,camera: (px, py, pz, tx, ty, tz) => { focoAlvo = null; zoomAlvo = null; seguindo = false; camera.position.set(px, py, pz); controls.target.set(tx, ty, tz); controls.update(); }, get total() { return agentes.size; }, get gpu() { return { ...gpuInfo, qualidade }; }, get modelos() { return modelosUsados; }, get quadro() { return { aberto: quadro3d.aberto, voando: !!voo, pagina: quadro3d.pagina, paginas: quadro3d.paginas, revelar: quadro3d.revelar }; }, abrirQuadro, fecharQuadro, controleNaTela };

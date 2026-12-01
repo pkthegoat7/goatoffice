@@ -478,7 +478,7 @@ export function construirEscritorio(scene) {
 
   // ---------- quadro branco "esquemas" (reunião) ----------
   const reuniao = [];
-  let quadroAlvo, quadroRealce;
+  let quadroAlvo, quadroRealce, quadroTela;
   {
     caixa(raiz, 5.4, 2.0, 0.1, '#c9cfd6', -0.2, 2.15, -D + 0.06);
     // área de clique (invisível) e brilho ao passar o mouse: abrem o quadro de projetos
@@ -488,6 +488,10 @@ export function construirEscritorio(scene) {
     quadroRealce.userData.dinamico = true;
     quadroRealce.visible = false;
     malha(raiz, new THREE.PlaneGeometry(5.2, 1.82), new THREE.MeshBasicMaterial({ map: texQuadroBranco() }), -0.2, 2.15, -D + 0.12, { sombra: false });
+    // superfície onde o quadro de projetos é escrito (cobre o desenho "esquemas" enquanto aparece)
+    quadroTela = malha(raiz, new THREE.PlaneGeometry(5.2, 1.82), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, toneMapped: false }), -0.2, 2.15, -D + 0.123, { sombra: false, recebe: false });
+    quadroTela.userData.dinamico = true;
+    quadroTela.visible = false;
     caixa(raiz, 5.2, 0.05, 0.16, '#9aa3ad', -0.2, 1.12, -D + 0.16);
     for (const [x, c] of [[-1.4, '#e53935'], [-1.2, '#1e88e5'], [-1.0, '#222']]) {
       cil(raiz, 0.025, 0.025, 0.16, 6, c, x, 1.17, -D + 0.17, { sombra: false }).rotation.z = Math.PI / 2;
@@ -794,7 +798,7 @@ export function construirEscritorio(scene) {
     pontos: { mesas, ler, terminal, web, reuniao, descanso, extras },
     porta: { dentro: { x: -W + 1.2, z: 4.2 }, fora: { x: -16.6, z: 4.2 } },
     luzes,
-    quadro: { alvo: quadroAlvo, realce: quadroRealce },
+    quadro: { alvo: quadroAlvo, realce: quadroRealce, tela: quadroTela, largura: 5.2, altura: 1.82 },
     atualizar,
   };
 }

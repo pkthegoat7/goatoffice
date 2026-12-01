@@ -214,8 +214,11 @@ body {
 .nota { font-size: 13px; color: var(--texto-2); margin: 8px 0; }
 .noscript { padding: 16px; }
 
-/* ---------- quadro de projetos (painel espacial sobre o quadro branco) ---------- */
-.camada-quadro { position: absolute; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+/* ---------- quadro de projetos ---------- */
+/* Com 3D, o quadro é desenhado no quadro branco da cena (lousa.js); este HTML fica
+   fora da vista, para teclado e leitor de tela. Sem 3D, ele vira um painel comum. */
+.quadro3d.acessivel { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.quadro3d.acessivel .q3-conteudo { overflow: visible; } /* sem rolagem: não vira parada de Tab invisível */
 .quadro3d { color: var(--texto); font-size: 15px; line-height: 1.4; }
 .q3-caixa {
   width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden;
@@ -223,11 +226,6 @@ body {
   border: 2px solid rgba(255, 209, 102, .8); border-radius: 18px;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), 0 0 46px rgba(255, 209, 102, .28);
 }
-.quadro3d.entrando .q3-caixa { animation: q3-entrar .75s cubic-bezier(.2, .8, .2, 1) .3s both; }
-.quadro3d.entrando .projeto { animation: q3-cartao .5s ease both; animation-delay: calc(.6s + var(--i, 0) * 90ms); }
-.quadro3d.saindo .q3-caixa { opacity: 0; transform: scale(.96); transition: opacity .25s ease, transform .25s ease; }
-@keyframes q3-entrar { from { opacity: 0; transform: scale(.92); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
-@keyframes q3-cartao { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .q3-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 18px 10px; border-bottom: 1px solid var(--borda); }
 .q3-topo h2 { margin: 0 0 2px; font-size: 21px; }
 .q3-sub { margin: 0; color: var(--texto-2); font-size: 14px; max-width: 72ch; }
@@ -241,9 +239,7 @@ body {
 .q3-nota { margin: 0; font-size: 12px; color: var(--texto-2); flex: 1 1 280px; }
 .q3-paginas { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
 .q3-paginas .botao { min-width: 44px; }
-.q3-paginas .botao:disabled { opacity: .4; cursor: default; }
-.quadro3d.estreito .q3-topo { flex-direction: column; align-items: stretch; }
-.quadro3d.estreito .q3-sub { font-size: 13px; }
+.q3-paginas .botao[aria-disabled="true"] { opacity: .4; cursor: default; }
 .quadro3d.plano { position: absolute; inset: 12px; z-index: 5; }
 .com-quadro .etiquetas, .com-quadro .controles-cena, .com-quadro .dica, .com-quadro .detalhes,
 .com-quadro .aviso, .com-quadro .aviso-software, .com-quadro .fps { display: none !important; }
@@ -297,7 +293,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .painel { transition: none; }
   .giro { animation-duration: 3s; }
-  .quadro3d.entrando .q3-caixa, .quadro3d.entrando .projeto { animation: none; }
-  .quadro3d.saindo .q3-caixa, .projeto { transition: none; }
+  .projeto { transition: none; }
   .projeto:hover { transform: none; }
 }

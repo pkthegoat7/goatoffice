@@ -507,7 +507,8 @@ export class Boneco {
     this.raiz.traverse((x) => { if (x.isMesh && x !== this.alvo && x !== this.sombraBlob && x !== this.anel && x !== this.selecao) mats.add(x); });
     for (const x of mats) {
       if (!x.userData.matProprio) { x.material = x.material === this.matVC ? this.matVC : x.material.clone(); x.userData.matProprio = true; }
-      x.material.transparent = transp;
+      // trocar opaco <-> transparente muda o shader (sem needsUpdate, o alfa seria ignorado)
+      if (x.material.transparent !== transp) { x.material.transparent = transp; x.material.needsUpdate = true; }
       x.material.opacity = o;
     }
   }
