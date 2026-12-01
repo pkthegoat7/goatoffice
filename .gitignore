@@ -1,0 +1,14 @@
+node_modules/
+desktop/dist-electron/
+*.exe
+*.local.json
+!*.local.example.json
+.env*
+*.log
+*.tmp
+__pycache__/
+*.blend1
+# capturas e prévias mostram dados locais e são regeneráveis
+tools/capturas/
+tools/blender/previews/
+tools/blender/saida/

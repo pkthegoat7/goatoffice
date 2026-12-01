@@ -1,0 +1,26 @@
+# Dependências
+node_modules/
+
+# Segredos locais: vão dentro do build, nunca para o Git
+electron/*.local.json
+.env
+.env.local
+
+# Dados de desenvolvimento (em produção ficam em %APPDATA%)
+.dados/
+
+# Build
+dist-electron/
+*.exe
+
+# Logs e temporários
+*.log
+*.tmp
+.cache/
+
+# Sistema e editores
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+.claude/

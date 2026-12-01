@@ -1,0 +1,55 @@
+{
+  "name": "goatoffice",
+  "version": "1.0.0",
+  "description": "GoatOffice",
+  "main": "electron/bootstrap.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "start:stub": "electron . --stub",
+    "build": "powershell -ExecutionPolicy Bypass -File scripts/build.ps1",
+    "icone": "node scripts/gerar-icone.js electron/icone.svg electron/icone-pequeno.svg"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "autoupdate": {
+    "repo": "pkthegoat7/goatoffice",
+    "branch": "main"
+  },
+  "build": {
+    "appId": "com.pkthegoat.goatoffice",
+    "productName": "GoatOffice",
+    "directories": {
+      "output": "dist-electron"
+    },
+    "compression": "maximum",
+    "electronLanguages": ["en-US", "pt-BR"],
+    "files": [
+      "electron/**/*",
+      "package.json",
+      { "from": "..", "to": ".", "filter": ["server.js", "lib/**/*", "public/**/*"] }
+    ],
+    "win": {
+      "icon": "electron/icon.ico",
+      "target": [{ "target": "nsis", "arch": ["x64"] }]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "GoatOffice",
+      "artifactName": "GoatOffice-setup.exe"
+    }
+  },
+  "author": "pkthegoat",
+  "dependencies": {
+    "yauzl": "^3.2.0"
+  },
+  "devDependencies": {
+    "electron": "^43.1.0",
+    "electron-builder": "^26.15.3",
+    "sharp": "^0.34.0"
+  }
+}

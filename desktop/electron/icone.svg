@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect width="256" height="256" rx="56" fill="#4F46E5"/>
+  <!-- chifres -->
+  <path d="M100 92C92 52 66 34 34 42c26 8 40 30 44 66z" fill="#FBBF24"/>
+  <path d="M156 92c8-40 34-58 66-50-26 8-40 30-44 66z" fill="#FBBF24"/>
+  <!-- orelhas -->
+  <path d="M82 112 34 124c12 22 36 24 56 10z" fill="#E0E7FF"/>
+  <path d="m174 112 48 12c-12 22-36 24-56 10z" fill="#E0E7FF"/>
+  <!-- cabeça e barbicha -->
+  <path d="M116 200h24l-12 36z" fill="#E0E7FF"/>
+  <path d="M128 76c-34 0-54 20-50 50l22 62c6 16 16 24 28 24s22-8 28-24l22-62c4-30-16-50-50-50z" fill="#fff"/>
+  <!-- óculos de escritório -->
+  <g fill="none" stroke="#1E1B4B" stroke-width="7">
+    <rect x="86" y="116" width="36" height="28" rx="9"/>
+    <rect x="134" y="116" width="36" height="28" rx="9"/>
+    <path d="M122 126h12"/>
+  </g>
+  <circle cx="104" cy="130" r="5" fill="#1E1B4B"/>
+  <circle cx="152" cy="130" r="5" fill="#1E1B4B"/>
+  <circle cx="119" cy="188" r="4" fill="#1E1B4B"/>
+  <circle cx="137" cy="188" r="4" fill="#1E1B4B"/>
+</svg>

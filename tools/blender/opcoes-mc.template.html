@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magrelo e Cachorrão</title>
+<style>
+  :root {
+    --fundo: #0f1322; --cartao: #1a2036; --borda: #2c3554; --texto: #e8ebf3; --suave: #a9b1c8;
+    --destaque: #facc15; --botao: #252d48; --botao-ativo: #facc15; --texto-ativo: #1a1a1a; --foco: #93c5fd;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2.secao { font-size: 1.3rem; margin: 28px 0 4px; }
+  .intro { color: var(--suave); margin: 0 0 16px; max-width: 75ch; }
+  .barra { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center;
+    background: color-mix(in srgb, var(--fundo) 92%, transparent); padding: 10px 0; border-bottom: 1px solid var(--borda); margin-bottom: 8px; }
+  .grupo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .grupo > span { color: var(--suave); font-size: .9rem; margin-right: 2px; }
+  button { font: inherit; font-size: .92rem; color: var(--texto); background: var(--botao); border: 1px solid var(--borda);
+    border-radius: 8px; padding: 6px 12px; cursor: pointer; min-height: 36px; }
+  button:hover { border-color: var(--suave); }
+  button[aria-pressed="true"] { background: var(--botao-ativo); color: var(--texto-ativo); border-color: var(--botao-ativo); font-weight: 600; }
+  button:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+  .amostra { width: 36px; padding: 0; }
+  .amostra i { display: block; width: 18px; height: 18px; border-radius: 50%; margin: auto; background: var(--c); border: 2px solid #fff4; }
+  .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 14px; padding: 14px; margin-bottom: 16px; }
+  .cartao.ref { border-style: dashed; }
+  .cab { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }
+  .letra { font-size: 1.5rem; font-weight: 800; color: var(--destaque); min-width: 1.4em; }
+  .ref .letra { color: var(--suave); }
+  .cab h3 { font-size: 1.1rem; margin: 0; }
+  .cab p { margin: 0; color: var(--suave); flex-basis: 100%; }
+  .compara .vistas canvas { aspect-ratio: 6 / 2.3; }
+  .vistas canvas { display: block; width: 100%; height: auto; aspect-ratio: 5 / 1.7; border-radius: 10px; background: #151a2b; cursor: grab; touch-action: pan-y; }
+  .vistas canvas:active { cursor: grabbing; }
+  .rotulos { display: grid; grid-template-columns: repeat(var(--n, 5), 1fr); text-align: center; color: var(--suave); font-size: .85rem; margin-top: 4px; }
+  .aviso { background: #3b1d1d; border: 1px solid #7f1d1d; color: #fecaca; padding: 12px 14px; border-radius: 10px; }
+  .carregando { color: var(--suave); padding: 24px 0; }
+  @media (max-width: 700px) { .vistas canvas { aspect-ratio: 5 / 2.6; } .rotulos { font-size: .75rem; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Magrelo e cachorrão: escolha um de cada</h1>
+  <p class="intro">Três opções novas para cada um, no estilo "Fofinho" que você aprovou. A primeira linha de cada grupo é o modelo de hoje, para comparar.
+    Cada linha mostra frente, três quartos, lado, costas e sentado digitando, com a mesma luz do escritório. A linha fina ao fundo marca a altura do principal, para comparar.
+    Arraste qualquer imagem para girar todos juntos.</p>
+
+  <div class="barra" role="toolbar" aria-label="Controles da comparação">
+    <div class="grupo">
+      <button type="button" id="girar" aria-pressed="false">Girar sozinho</button>
+      <button type="button" id="voltar">Voltar ao início</button>
+      <button type="button" id="perto" aria-pressed="false">Aproximar do rosto</button>
+      <button type="button" id="animar" aria-pressed="false">Animar</button>
+    </div>
+    <div class="grupo" role="group" aria-label="Cor de detalhe">
+      <span>Cor de detalhe:</span>
+      <button type="button" class="amostra" data-cor="" aria-pressed="true" aria-label="Padrão" title="Padrão" style="--c:conic-gradient(#84cc16 0 50%, #2563eb 0)"><i></i></button>
+      <button type="button" class="amostra" data-cor="#e53935" aria-pressed="false" aria-label="Vermelho" title="Vermelho" style="--c:#e53935"><i></i></button>
+      <button type="button" class="amostra" data-cor="#facc15" aria-pressed="false" aria-label="Amarelo" title="Amarelo" style="--c:#facc15"><i></i></button>
+      <button type="button" class="amostra" data-cor="#a855f7" aria-pressed="false" aria-label="Roxo" title="Roxo" style="--c:#a855f7"><i></i></button>
+    </div>
+  </div>
+
+  <div id="status" class="carregando" role="status">Carregando os modelos…</div>
+  <div id="lista"></div>
+</main>
+
+<script type="importmap">/*IMPORTMAP*/</script>
+<script id="glbs" type="application/json">/*GLBS*/</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'gltf';
+import { registrarModelo } from 'modelos';
+import { Boneco } from 'boneco';
+import { TIPOS } from 'tipos';
+
+const GRUPOS = [
+  { titulo: 'Magrelo (Executor)', tipo: 'goat-motor:executor', base: 'magrelo', opcoes: [
+    { id: 'atual', letra: 'Atual', titulo: 'Modelo de hoje (referência)', texto: 'Cabelo de pontas iguais (parece coroa), cavanhaque de cone, rosto sem expressão e camiseta justa.' },
+    { id: 'A', letra: 'A', titulo: 'Desleixado', texto: 'Cabelo de tufos bagunçados caindo para os lados, olhar meio sonolento, pomo de adão, cavanhaque ralo de fiapos e camiseta enorme de gola V caindo abaixo do quadril. Calça boca de sino e tênis grandes.' },
+    { id: 'A2', letra: 'A ajustado', titulo: 'Desleixado, queixo menor', texto: 'A mesma opção A com queixo pequeno e delicado, cavanhaque curto acompanhando, e cabelo refeito: volume mais alto e irregular, tufos espetados e franja varrida para o lado deixando a testa aparecer (sem cara de capacete).' },
+    { id: 'B', letra: 'B', titulo: 'Franjão', texto: 'Franja comprida tapando a testa, costeletas, nariz comprido e sorriso torto. Cavanhaque em ponta e camiseta larga caindo no quadril. Mangas bem largas que mostram os bracinhos finos.' },
+    { id: 'C', letra: 'C', titulo: 'Varapau', texto: 'Mais comprido de pernas, com topete alto jogado para trás, orelhas de abano, sardas e cavanhaque em barbicha. Gola canoa larga e joelhos ossudos. É o mais fácil de reconhecer de longe pela altura.' },
+  ] },
+  { titulo: 'Cachorrão (Rápido)', tipo: 'goat-motor:rapido', base: 'cao', opcoes: [
+    { id: 'atual', letra: 'Atual', titulo: 'Modelo de hoje (referência)', texto: 'Cabeça redonda de urso, focinho curto, orelhas pequenas e patas de bolinha.' },
+    { id: 'A', letra: 'A', titulo: 'Focinho comprido', texto: 'Focinho longo e caído com nariz grande, orelhas compridas que balançam, manchas escuras nas costas e coleira com plaquinha redonda. Patas com dedinhos e rabo fino em gancho.' },
+    { id: 'A2', letra: 'A ajustado', titulo: 'Focinho comprido, queixo menor', texto: 'A mesma opção A com a parte de baixo do focinho mais fina e um queixinho menor. O resto não mudou.' },
+    { id: 'B', letra: 'B', titulo: 'Filhotão', texto: 'Mais fofo: cabeça bem redonda, bochechas no focinho, orelhas enormes até os ombros, peito claro, almofadinhas nas patas e rabo felpudo. Usa um lenço (cor de detalhe) no lugar da coleira.' },
+    { id: 'C', letra: 'C', titulo: 'Desengonçado', texto: 'Alto e magro, pescoço comprido, focinho longo com queixinho, topete de pelo, manchas em sela e joelhos ossudos. Coleira larga com plaquinha de osso.' },
+  ] },
+];
+const VISTAS = [['Frente', 0], ['3/4', 0.7], ['Lado', Math.PI / 2], ['Costas', Math.PI], ['Sentado', 0.55]];
+const status = document.getElementById('status');
+const lista = document.getElementById('lista');
+function erro(msg) { status.className = 'aviso'; status.textContent = msg; }
+
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); } catch {
+  erro('Este navegador não conseguiu abrir o 3D (WebGL). Tente abrir a página no Chrome ou no Edge atualizados.');
+  throw new Error('sem WebGL');
+}
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.setScissorTest(true);
+
+// mesma luz do escritório (app.js)
+const cena = new THREE.Scene();
+cena.add(new THREE.HemisphereLight('#aab6e0', '#3a2a1c', 0.95));
+const sol = new THREE.DirectionalLight('#ffe7c4', 1.7); sol.position.set(-4, 18, 10); cena.add(sol);
+const prc = new THREE.DirectionalLight('#9fb6ff', 0.35); prc.position.set(10, 8, 12); cena.add(prc);
+const chao = new THREE.Mesh(new THREE.CircleGeometry(1.2, 40), new THREE.MeshStandardMaterial({ color: '#2a3150', roughness: 1 }));
+chao.rotation.x = -Math.PI / 2; cena.add(chao);
+// banquinho para a vista sentada (mesma altura de assento das cadeiras do escritório)
+const banco = new THREE.Group();
+const madeira = new THREE.MeshStandardMaterial({ color: '#3d4560', roughness: 0.9 });
+const assento = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.46), madeira); assento.position.y = 0.42; banco.add(assento);
+const pe = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.4, 10), madeira); pe.position.y = 0.2; banco.add(pe);
+banco.visible = false; cena.add(banco);
+const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
+
+const PRINCIPAL_GLB = 'lider_atual';
+let corDetalhe = '';
+const bonecos = {}; // chave -> { em_pe, sentado, sombra (principal apagado), topo }
+let tempo = 1.3;
+
+function base64ParaBuffer(s) {
+  const bin = atob(s); const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u.buffer;
+}
+
+function novoBoneco(nome, tipo, pose) {
+  const info = { ...TIPOS[tipo], personagem: nome };
+  if (corDetalhe) info.destaque = corDetalhe;
+  const b = new Boneco(`${nome}-${pose}`, info, 0);
+  b.anel.visible = false; b.selecao.visible = false; b.sombraBlob.visible = false;
+  b.proximaPiscada = 1e9;
+  b.pose = pose;
+  for (let i = 0; i < 8; i++) b.animar(tempo, 0.5, false);
+  b.raiz.visible = false;
+  cena.add(b.raiz);
+  return b;
+}
+function topo(raiz) {
+  raiz.updateMatrixWorld(true);
+  const vis = raiz.visible; raiz.visible = true;
+  const caixa = new THREE.Box3();
+  raiz.traverseVisible((o) => { if (o.isMesh && o.material && o.material.visible !== false && !o.userData.ignorarTopo) caixa.expandByObject(o); });
+  raiz.visible = vis;
+  return caixa.max.y;
+}
+
+// principal apagado ao fundo (referência de altura)
+const fantasma = new THREE.MeshBasicMaterial({ color: '#7d89b8', transparent: true, opacity: 0.6, depthWrite: false });
+let principal = null;
+function montarPrincipal() {
+  principal = novoBoneco('lider', 'principal', 'em_pe');
+  const alt = topo(principal.raiz);
+  cena.remove(principal.raiz); principal.descartar();
+  principal = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.012, 0.012), fantasma);
+  principal.position.set(0, alt, -0.9);
+  principal.raiz = principal;
+  cena.add(principal);
+}
+
+function criarTodos() {
+  for (const k in bonecos) for (const b of [bonecos[k].em_pe, bonecos[k].sentado]) { cena.remove(b.raiz); b.descartar(); }
+  for (const g of GRUPOS) for (const o of g.opcoes) {
+    const nome = `${g.base}_${o.id}`;
+    const em_pe = novoBoneco(nome, g.tipo, 'em_pe');
+    const sentado = novoBoneco(nome, g.tipo, 'digitar');
+    bonecos[nome] = { em_pe, sentado, topo: topo(em_pe.raiz) };
+  }
+}
+
+// ---------- cartões ----------
+const cartoes = [];
+// comparação do A: antes e ajustado, rosto de perto
+const COMPARA = [
+  { base: 'magrelo', zoom: 1, desce: 0.4, recuo: 0.08, titulo: 'Magrelo A: antes e ajustado', texto: 'Queixo bem menor e cabelo refeito. Rosto de perto: frente, três quartos e lado.' },
+  { base: 'cao', zoom: 1.4, desce: 0.6, recuo: 0.3, titulo: 'Cachorrão A: antes e ajustado', texto: 'Parte de baixo do focinho mais fina e queixinho menor.' },
+];
+{
+  const h = document.createElement('h2'); h.className = 'secao'; h.textContent = 'Opção A: antes e ajustado'; lista.append(h);
+  for (const k of COMPARA) {
+    const vistas = [];
+    for (const [rot, id] of [['Antes', 'A'], ['Ajustado', 'A2']]) for (const [nome, yaw] of [['frente', 0], ['3/4', 0.7], ['lado', Math.PI / 2]]) vistas.push({ nome: `${rot} · ${nome}`, id: `${k.base}_${id}`, yaw, perto: true, zoom: k.zoom, desce: k.desce, dx: nome === 'lado' ? -k.recuo : 0 });
+    const sec = document.createElement('section');
+    sec.className = 'cartao compara';
+    sec.setAttribute('aria-labelledby', `t-cmp-${k.base}`);
+    sec.innerHTML = `<div class="cab"><span class="letra" aria-hidden="true">A</span><h3 id="t-cmp-${k.base}">${k.titulo}</h3><p>${k.texto}</p></div>
+      <div class="vistas"><canvas role="img" aria-label="${k.titulo}: rosto antes e depois, de frente, três quartos e lado"></canvas>
+      <div class="rotulos" style="--n:6" aria-hidden="true">${vistas.map((v) => `<span>${v.nome}</span>`).join('')}</div></div>`;
+    lista.append(sec);
+    const cv = sec.querySelector('canvas');
+    cartoes.push({ id: vistas[0].id, vistas, cv, ctx: cv.getContext('2d') });
+  }
+}
+for (const g of GRUPOS) {
+  const h = document.createElement('h2'); h.className = 'secao'; h.textContent = g.titulo; lista.append(h);
+  for (const o of g.opcoes) {
+    const id = `${g.base}_${o.id}`;
+    const sec = document.createElement('section');
+    sec.className = 'cartao' + (o.id === 'atual' ? ' ref' : '');
+    if (o.id === 'A2') sec.id = `ajustado-${g.base}`;
+    sec.setAttribute('aria-labelledby', `t-${id}`);
+    sec.innerHTML = `<div class="cab"><span class="letra" aria-hidden="true">${o.letra}</span><h3 id="t-${id}">${o.id === 'atual' ? '' : (o.id === 'A2' ? 'Opção A ajustada: ' : 'Opção ' + o.letra + ': ')}${o.titulo}</h3><p>${o.texto}</p></div>
+      <div class="vistas"><canvas role="img" aria-label="${g.titulo}, ${o.titulo}: frente, três quartos, lado, costas e sentado"></canvas>
+      <div class="rotulos" aria-hidden="true">${VISTAS.map((v) => `<span>${v[0]}</span>`).join('')}</div></div>`;
+    lista.append(sec);
+    const cv = sec.querySelector('canvas');
+    cartoes.push({ id, vistas: null, cv, ctx: cv.getContext('2d') });
+  }
+}
+
+let giro = 0, girando = false, animando = false, sujo = true;
+let perto = new URLSearchParams(location.search).has('perto');
+function desenhar() {
+  for (const c of cartoes) {
+    const m = bonecos[c.id];
+    const w = Math.max(250, Math.round(c.cv.clientWidth * Math.min(2, devicePixelRatio || 1)));
+    const h = Math.round(w * (c.cv.clientHeight / Math.max(1, c.cv.clientWidth)));
+    if (c.cv.width !== w || c.cv.height !== h) { c.cv.width = w; c.cv.height = h; }
+    if (renderer.domElement.width !== w || renderer.domElement.height !== h) renderer.setSize(w, h, false);
+    renderer.setPixelRatio(1);
+    if (!m) continue;
+    const vistas = c.vistas || VISTAS.map(([nome, yaw]) => ({ nome, id: c.id, yaw, sentado: nome === 'Sentado', perto }));
+    const vw = w / vistas.length;
+    camera.aspect = vw / h; camera.updateProjectionMatrix();
+    vistas.forEach((v, i) => {
+      const mm = bonecos[v.id];
+      if (!mm) return;
+      const sentado = !!v.sentado;
+      for (const k in bonecos) { bonecos[k].em_pe.raiz.visible = !sentado && k === v.id; bonecos[k].sentado.raiz.visible = sentado && k === v.id; }
+      const b = sentado ? mm.sentado : mm.em_pe;
+      banco.visible = sentado;
+      principal.raiz.visible = !v.perto && !sentado;
+      const meia = v.perto ? (c.vistas ? Math.max(0.5, 0.36 / camera.aspect) * (v.zoom || 1) : Math.max(0.72, 0.58 / camera.aspect)) : Math.max(1.32, 0.72 / camera.aspect);
+      const dist = meia / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const alvoY = v.perto ? (sentado ? mm.topo - 0.6 : mm.topo - (c.vistas ? v.desce : 0.45)) : (sentado ? 0.95 : 1.15);
+      camera.position.set(0, alvoY + 0.15, dist); camera.lookAt(0, alvoY, 0);
+      b.raiz.rotation.y = v.yaw + giro;
+      b.raiz.position.x = v.dx || 0;
+      banco.rotation.y = v.yaw + giro;
+      renderer.setViewport(i * vw, 0, vw, h); renderer.setScissor(i * vw, 0, vw, h);
+      renderer.setClearColor(i % 2 ? '#171d30' : '#151a2b');
+      renderer.render(cena, camera);
+    });
+    c.ctx.clearRect(0, 0, w, h);
+    c.ctx.drawImage(renderer.domElement, 0, 0);
+  }
+}
+let ultimo = performance.now();
+function quadro(t) {
+  const dt = Math.min(0.1, (t - ultimo) / 1000); ultimo = t;
+  if (girando) { giro += dt * 0.8; sujo = true; }
+  if (animando) {
+    tempo += dt;
+    for (const k in bonecos) { bonecos[k].em_pe.animar(tempo, dt, false); bonecos[k].sentado.animar(tempo, dt, false); }
+    sujo = true;
+  }
+  if (sujo) { sujo = false; desenhar(); }
+  requestAnimationFrame(quadro);
+}
+
+for (const c of cartoes) {
+  let x0 = null;
+  c.cv.addEventListener('pointerdown', (e) => { x0 = e.clientX; c.cv.setPointerCapture(e.pointerId); });
+  c.cv.addEventListener('pointermove', (e) => { if (x0 === null) return; giro += (e.clientX - x0) * 0.012; x0 = e.clientX; sujo = true; });
+  const fim = () => { x0 = null; };
+  c.cv.addEventListener('pointerup', fim); c.cv.addEventListener('pointercancel', fim);
+}
+const alternar = (id, fn) => { const b = document.getElementById(id); b.addEventListener('click', () => { const v = fn(); b.setAttribute('aria-pressed', String(v)); sujo = true; }); return b; };
+const bPerto = alternar('perto', () => (perto = !perto));
+bPerto.setAttribute('aria-pressed', String(perto));
+const bGirar = alternar('girar', () => (girando = !girando));
+alternar('animar', () => (animando = !animando));
+document.getElementById('voltar').addEventListener('click', () => { giro = 0; girando = false; bGirar.setAttribute('aria-pressed', 'false'); sujo = true; });
+for (const b of document.querySelectorAll('.amostra')) {
+  b.addEventListener('click', () => {
+    corDetalhe = b.dataset.cor;
+    for (const x of document.querySelectorAll('.amostra')) x.setAttribute('aria-pressed', String(x === b));
+    criarTodos(); sujo = true;
+  });
+}
+new ResizeObserver(() => { sujo = true; }).observe(lista);
+
+try {
+  const glbs = JSON.parse(document.getElementById('glbs').textContent);
+  const loader = new GLTFLoader();
+  for (const [nome, b] of Object.entries(glbs)) {
+    const g = await loader.parseAsync(base64ParaBuffer(b), '');
+    registrarModelo(nome === PRINCIPAL_GLB ? 'lider' : nome, g);
+  }
+  montarPrincipal();
+  criarTodos();
+  status.hidden = true;
+  requestAnimationFrame(quadro);
+  window.__pronto = true;
+} catch (e) {
+  console.error(e);
+  erro('Não foi possível carregar os modelos: ' + (e && e.message ? e.message : e));
+}
+</script>
+</body>
+</html>

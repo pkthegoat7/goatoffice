@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GoatOffice</title>
+  <meta name="description" content="Escritório 3D com os agentes do Claude Code trabalhando em tempo real.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <img src="favicon.svg" alt="" width="28" height="28">
+      <h1>GoatOffice</h1>
+    </div>
+    <p id="contagem" class="contagem" aria-live="polite">Carregando…</p>
+    <div class="topo-acoes">
+      <span id="conexao" class="conexao" data-tipo="conectando" role="status">Conectando…</span>
+      <button id="alternar-painel" class="botao botao-painel" type="button" aria-controls="painel" aria-expanded="false">Agentes</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section id="cena" class="cena" aria-label="Escritório 3D. Use a lista de agentes ao lado para ver cada um.">
+      <div id="etiquetas" class="etiquetas"></div>
+
+      <div id="carregando" class="aviso">
+        <div class="aviso-card">
+          <div class="giro" aria-hidden="true"></div>
+          <p>Abrindo o escritório…</p>
+        </div>
+      </div>
+
+      <div id="aviso-vazio" class="aviso" hidden>
+        <div class="aviso-card">
+          <h2>Escritório vazio</h2>
+          <p>Nenhum agente do Claude Code está trabalhando agora. Quando você usar o Claude Code, eles aparecem aqui sozinhos.</p>
+          <a class="botao botao-primario" href="?demo=1">Ver demonstração</a>
+        </div>
+      </div>
+
+      <div id="erro-3d" class="aviso" hidden>
+        <div class="aviso-card">
+          <h2>Não deu para abrir o 3D</h2>
+          <p>Seu navegador não liberou os gráficos 3D. A lista de agentes ao lado continua funcionando. Tente abrir no Edge ou no Chrome atualizados.</p>
+        </div>
+      </div>
+
+      <div class="controles-cena">
+        <button id="centralizar" class="botao" type="button">Centralizar câmera</button>
+        <button id="abrir-quadro" class="botao" type="button" aria-haspopup="dialog" aria-controls="quadro">Quadro de projetos</button>
+        <label class="alternar"><input id="mostrar-etiquetas" type="checkbox" checked> Mostrar nomes</label>
+        <label class="alternar seletor">Qualidade
+          <select id="qualidade">
+            <option value="auto">Automática</option>
+            <option value="alta">Alta</option>
+            <option value="media">Média</option>
+            <option value="baixa">Baixa</option>
+          </select>
+          <span id="qualidade-efetiva" class="qualidade-efetiva"></span>
+        </label>
+        <label class="alternar"><input id="mostrar-fps" type="checkbox"> FPS</label>
+      </div>
+      <p id="fps" class="fps" hidden aria-live="off"></p>
+
+      <div id="aviso-software" class="aviso-software" role="status" hidden>
+        <p><strong>O 3D está sendo desenhado sem a placa de vídeo</strong>, por isso pode ficar lento. Ligue a “aceleração de hardware” nas configurações do navegador (Edge/Chrome: Configurações › Sistema) e reabra a página. Enquanto isso, use a qualidade Baixa.</p>
+        <button id="fechar-aviso-software" class="botao-icone" type="button" aria-label="Fechar aviso">×</button>
+      </div>
+      <p class="dica">Arraste para girar · role para aproximar · clique num boneco ou no quadro branco</p>
+
+      <section id="detalhes" class="detalhes" hidden aria-labelledby="detalhes-titulo">
+        <div class="detalhes-topo">
+          <h2 id="detalhes-titulo">Agente</h2>
+          <button id="fechar-detalhes" class="botao-icone" type="button" aria-label="Fechar detalhes">×</button>
+        </div>
+        <div id="detalhes-conteudo"></div>
+        <button id="seguir" class="botao" type="button" aria-pressed="false">Seguir com a câmera</button>
+      </section>
+    </section>
+
+    <aside id="painel" class="painel" aria-label="Agentes no escritório">
+      <div id="modo-demo" class="faixa-demo" hidden>
+        Modo demonstração: estes agentes são de mentira.
+        <a href="./">Ver os de verdade</a>
+      </div>
+      <h2>Agentes no escritório</h2>
+      <ul id="lista" class="lista"></ul>
+      <p id="lista-vazia" class="lista-vazia">Ninguém por aqui agora.</p>
+
+      <details class="quem">
+        <summary>Quem é quem</summary>
+        <ul id="legenda" class="legenda"></ul>
+        <p class="nota">Cada área tem um uso: <strong>Estante</strong> = lendo arquivos, <strong>Terminal</strong> = rodando comandos, <strong>Mesa</strong> = escrevendo ou pensando, <strong>Web</strong> = consultando sites, <strong>Reunião</strong> = organizando ou chamando ajuda, <strong>Café</strong> = parado esperando.</p>
+        <p class="nota">Só aparecem informações seguras: tipo do agente, projeto, estado, ferramenta e nome do arquivo. Nada das conversas sai do seu computador.</p>
+      </details>
+    </aside>
+  </main>
+
+  <noscript><p class="noscript">O GoatOffice precisa de JavaScript ligado.</p></noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>GoatOffice</title>
+<style>
+	:root { --barra: #101015; --texto: #e6e6ef; --fraco: #9a9aad; --hover: rgba(255,255,255,.08); --fechar: #e5484d; }
+	* { box-sizing: border-box; margin: 0; }
+	html, body { height: 36px; background: var(--barra); color: var(--texto); font: 13px/1 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; overflow: hidden; user-select: none; }
+	.barra { display: flex; align-items: center; height: 36px; -webkit-app-region: drag; }
+	.marca { display: flex; align-items: center; gap: 8px; padding: 0 12px; font-weight: 600; }
+	.logo { width: 16px; height: 16px; }
+	.menu { -webkit-app-region: no-drag; background: none; border: 0; color: var(--fraco); padding: 6px 10px; border-radius: 6px; font: inherit; cursor: pointer; }
+	.menu:hover { background: var(--hover); color: var(--texto); }
+	.espaco { flex: 1; }
+	.ctl { -webkit-app-region: no-drag; width: 46px; height: 36px; border: 0; background: none; color: var(--texto); display: grid; place-items: center; cursor: pointer; }
+	.ctl:hover { background: var(--hover); }
+	.ctl.fechar:hover { background: var(--fechar); color: #fff; }
+	svg { width: 10px; height: 10px; stroke: currentColor; fill: none; stroke-width: 1.2; }
+</style>
+</head>
+<body>
+<div class="barra">
+	<div class="marca"><img class="logo" src="icone-pequeno.svg" alt="">GoatOffice</div>
+	<button class="menu" id="menu" title="Menu">Menu ▾</button>
+	<div class="espaco"></div>
+	<button class="ctl" data-acao="min" title="Minimizar"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
+	<button class="ctl" data-acao="max" title="Maximizar"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></button>
+	<button class="ctl fechar" data-acao="close" title="Fechar"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></button>
+</div>
+<script>
+	document.querySelectorAll('[data-acao]').forEach((b) => b.addEventListener('click', () => window.appbar.win(b.dataset.acao)));
+	document.getElementById('menu').addEventListener('click', () => window.appbar.menu());
+	document.querySelector('.barra').addEventListener('dblclick', (e) => { if (!e.target.closest('button')) window.appbar.win('max'); });
+</script>
+</body>
+</html>

@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opções do Principal</title>
+<style>
+  :root {
+    --fundo: #0f1322; --cartao: #1a2036; --borda: #2c3554; --texto: #e8ebf3; --suave: #a9b1c8;
+    --destaque: #facc15; --botao: #252d48; --botao-ativo: #facc15; --texto-ativo: #1a1a1a; --foco: #93c5fd;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .intro { color: var(--suave); margin: 0 0 16px; max-width: 70ch; }
+  .barra { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center;
+    background: color-mix(in srgb, var(--fundo) 92%, transparent); padding: 10px 0; border-bottom: 1px solid var(--borda); margin-bottom: 16px; }
+  .grupo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .grupo > span { color: var(--suave); font-size: .9rem; margin-right: 2px; }
+  button { font: inherit; font-size: .92rem; color: var(--texto); background: var(--botao); border: 1px solid var(--borda);
+    border-radius: 8px; padding: 6px 12px; cursor: pointer; min-height: 36px; }
+  button:hover { border-color: var(--suave); }
+  button[aria-pressed="true"] { background: var(--botao-ativo); color: var(--texto-ativo); border-color: var(--botao-ativo); font-weight: 600; }
+  button:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+  .amostra { width: 36px; padding: 0; }
+  .amostra i { display: block; width: 18px; height: 18px; border-radius: 50%; margin: auto; background: var(--c); border: 2px solid #fff4; }
+  .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 14px; padding: 14px; margin-bottom: 16px; }
+  .cartao.ref { border-style: dashed; }
+  .cab { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }
+  .letra { font-size: 1.5rem; font-weight: 800; color: var(--destaque); min-width: 1.4em; }
+  .ref .letra { color: var(--suave); }
+  .cab h2 { font-size: 1.1rem; margin: 0; }
+  .cab p { margin: 0; color: var(--suave); flex-basis: 100%; }
+  .vistas { position: relative; }
+  .vistas canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 1.55; border-radius: 10px; background: #151a2b; cursor: grab; touch-action: pan-y; }
+  .vistas canvas:active { cursor: grabbing; }
+  .rotulos { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; color: var(--suave); font-size: .85rem; margin-top: 4px; }
+  .rodape { color: var(--suave); font-size: .85rem; margin-top: 4px; }
+  .aviso { background: #3b1d1d; border: 1px solid #7f1d1d; color: #fecaca; padding: 12px 14px; border-radius: 10px; }
+  .carregando { color: var(--suave); padding: 24px 0; }
+  @media (max-width: 640px) { .vistas canvas { aspect-ratio: 4 / 2.2; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Personagem principal: escolha um modelo</h1>
+  <p class="intro">Rapaz loiro de camisa clara e lenço laranja. A primeira linha é o boneco de hoje, para comparar.
+    Todas as opções aparecem com a mesma luz, a mesma câmera e o mesmo tamanho. Arraste qualquer imagem para girar todos juntos.</p>
+
+  <div class="barra" role="toolbar" aria-label="Controles da comparação">
+    <div class="grupo">
+      <button type="button" id="girar" aria-pressed="false">Girar sozinho</button>
+      <button type="button" id="voltar">Voltar ao início</button>
+      <button type="button" id="perto" aria-pressed="false">Aproximar do rosto</button>
+    </div>
+    <div class="grupo" role="group" aria-label="Cor do lenço">
+      <span>Cor do lenço:</span>
+      <button type="button" class="amostra" data-cor="#f97316" aria-pressed="true" aria-label="Laranja (padrão)" title="Laranja (padrão)" style="--c:#f97316"><i></i></button>
+      <button type="button" class="amostra" data-cor="#e53935" aria-pressed="false" aria-label="Vermelho" title="Vermelho" style="--c:#e53935"><i></i></button>
+      <button type="button" class="amostra" data-cor="#1e88e5" aria-pressed="false" aria-label="Azul" title="Azul" style="--c:#1e88e5"><i></i></button>
+      <button type="button" class="amostra" data-cor="#43a047" aria-pressed="false" aria-label="Verde" title="Verde" style="--c:#43a047"><i></i></button>
+    </div>
+  </div>
+
+  <div id="status" class="carregando" role="status">Carregando os modelos…</div>
+  <div id="lista"></div>
+</main>
+
+<script type="importmap">/*IMPORTMAP*/</script>
+<script id="glbs" type="application/json">/*GLBS*/</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'gltf';
+import { Boneco } from 'boneco';
+import { TIPOS } from 'tipos';
+
+const OPCOES = [
+  { id: 'atual', letra: 'Atual', titulo: 'Modelo de hoje (referência)', texto: 'O boneco que está no app agora, montado com peças simples por código.' },
+  { id: 'A', letra: 'A', titulo: 'Caprichado', texto: 'Mesmo tamanho e jeito do atual, com mais acabamento: topete de lado, gola, botões, bolso, cinto, manga dobrada, calça boca de sino e tênis.' },
+  { id: 'B', letra: 'B', titulo: 'Herói', texto: 'Mais alto e de ombros largos, cabeça menor, queixo quadrado e topete alto: cara de líder da turma.' },
+  { id: 'C', letra: 'C', titulo: 'Fofinho', texto: 'Cabeça grande, corpo curto e olhos enormes, como um boneco de vinil. É o que melhor se reconhece de longe.' },
+  { id: 'D', letra: 'D', titulo: 'Retrô facetado', texto: 'Poucas faces e sombreado reto, magro e estilizado, olhos de pontinho: lembra desenho animado dos anos 60.' },
+];
+const VISTAS = [['Frente', 0], ['3/4', 0.75], ['Lado', Math.PI / 2], ['Costas', Math.PI]];
+const status = document.getElementById('status');
+const lista = document.getElementById('lista');
+
+function erro(msg) { status.className = 'aviso'; status.textContent = msg; }
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+} catch {
+  erro('Este navegador não conseguiu abrir o 3D (WebGL). Tente abrir a página no Chrome ou no Edge atualizados.');
+  throw new Error('sem WebGL');
+}
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.setScissorTest(true);
+
+// mesma luz do escritório (app.js)
+const cena = new THREE.Scene();
+cena.add(new THREE.HemisphereLight('#aab6e0', '#3a2a1c', 0.95));
+const sol = new THREE.DirectionalLight('#ffe7c4', 1.7); sol.position.set(-4, 18, 10); cena.add(sol);
+const prc = new THREE.DirectionalLight('#9fb6ff', 0.35); prc.position.set(10, 8, 12); cena.add(prc);
+const chao = new THREE.Mesh(new THREE.CircleGeometry(1.1, 40), new THREE.MeshStandardMaterial({ color: '#2a3150', roughness: 1 }));
+chao.rotation.x = -Math.PI / 2; cena.add(chao);
+const sombra = new THREE.Mesh(new THREE.CircleGeometry(0.38, 24), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.3, depthWrite: false }));
+sombra.rotation.x = -Math.PI / 2; sombra.position.y = 0.005; cena.add(sombra);
+const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
+
+const modelos = {};
+let corLenco = '#f97316';
+
+function criarAtual() {
+  if (modelos.atual) { cena.remove(modelos.atual.raiz); modelos.atual.b.descartar(); }
+  const b = new Boneco('principal-referencia', { ...TIPOS.principal, destaque: corLenco }, 0);
+  b.anel.visible = false; b.selecao.visible = false; b.sombraBlob.visible = false;
+  b.proximaPiscada = 1e9;
+  for (let i = 0; i < 4; i++) b.animar(0, 0.5, false);
+  b.raiz.visible = false;
+  cena.add(b.raiz);
+  modelos.atual = { raiz: b.raiz, b, topo: topo(b.raiz) };
+}
+
+function topo(raiz) {
+  raiz.updateMatrixWorld(true);
+  const vis = raiz.visible; raiz.visible = true;
+  const caixa = new THREE.Box3();
+  raiz.traverseVisible((o) => { if (o.isMesh && o.material && o.material.visible !== false) caixa.expandByObject(o); });
+  raiz.visible = vis;
+  return caixa.max.y;
+}
+
+function base64ParaBuffer(s) {
+  const bin = atob(s); const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u.buffer;
+}
+
+async function carregarGlb(id, b64) {
+  const g = await new GLTFLoader().parseAsync(base64ParaBuffer(b64), '');
+  const raiz = new THREE.Group();
+  raiz.add(g.scene);
+  raiz.scale.setScalar(TIPOS.principal.escala || 1);
+  const lencos = [];
+  g.scene.traverse((o) => {
+    if (o.name === 'boca_neutra' || o.name === 'boca_o') o.visible = false;
+    if (!o.isMesh) return;
+    for (const m of [].concat(o.material)) {
+      m.roughness = 0.7; m.metalness = 0;
+      if (m.name === 'destaque') lencos.push(m);
+    }
+  });
+  raiz.visible = false;
+  cena.add(raiz);
+  modelos[id] = { raiz, lencos, topo: topo(raiz) };
+}
+
+// ---------- cartões ----------
+const cartoes = [];
+for (const o of OPCOES) {
+  const sec = document.createElement('section');
+  sec.className = 'cartao' + (o.id === 'atual' ? ' ref' : '');
+  sec.setAttribute('aria-labelledby', `t-${o.id}`);
+  sec.innerHTML = `<div class="cab"><span class="letra" aria-hidden="true">${o.letra}</span><h2 id="t-${o.id}">${o.id === 'atual' ? '' : 'Opção ' + o.letra + ': '}${o.titulo}</h2><p>${o.texto}</p></div>
+    <div class="vistas"><canvas role="img" aria-label="${o.titulo}: vistas de frente, três quartos, lado e costas"></canvas>
+    <div class="rotulos" aria-hidden="true">${VISTAS.map((v) => `<span>${v[0]}</span>`).join('')}</div></div>`;
+  lista.append(sec);
+  const cv = sec.querySelector('canvas');
+  cartoes.push({ id: o.id, cv, ctx: cv.getContext('2d') });
+}
+
+let giro = 0, girando = false, sujo = true, perto = new URLSearchParams(location.search).has('perto');
+function desenhar() {
+  for (const c of cartoes) {
+    const m = modelos[c.id];
+    const w = Math.max(200, Math.round(c.cv.clientWidth * Math.min(2, devicePixelRatio || 1)));
+    const h = Math.round(w * (c.cv.clientHeight / Math.max(1, c.cv.clientWidth)));
+    if (c.cv.width !== w || c.cv.height !== h) { c.cv.width = w; c.cv.height = h; }
+    if (renderer.domElement.width !== w || renderer.domElement.height !== h) renderer.setSize(w, h, false);
+    renderer.setPixelRatio(1);
+    if (!m) continue;
+    for (const k in modelos) modelos[k].raiz.visible = k === c.id;
+    const vw = w / VISTAS.length;
+    camera.aspect = vw / h; camera.updateProjectionMatrix();
+    // enquadra 2,6 m de altura (cabe o mais alto) ou 1,4 m de largura
+    const meia = perto ? Math.max(0.5, 0.36 / camera.aspect) : Math.max(1.42, 0.7 / camera.aspect);
+    const dist = meia / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const alvoY = perto ? m.topo - 0.42 : 1.24;
+    camera.position.set(0, alvoY + 0.1, dist); camera.lookAt(0, alvoY, 0);
+    VISTAS.forEach(([, yaw], i) => {
+      m.raiz.rotation.y = yaw + giro;
+      renderer.setViewport(i * vw, 0, vw, h); renderer.setScissor(i * vw, 0, vw, h);
+      renderer.setClearColor(i % 2 ? '#171d30' : '#151a2b');
+      renderer.render(cena, camera);
+    });
+    c.ctx.clearRect(0, 0, w, h);
+    c.ctx.drawImage(renderer.domElement, 0, 0);
+  }
+}
+let ultimo = performance.now();
+function quadro(t) {
+  const dt = Math.min(0.1, (t - ultimo) / 1000); ultimo = t;
+  if (girando) { giro += dt * 0.8; sujo = true; }
+  if (sujo) { sujo = false; desenhar(); }
+  requestAnimationFrame(quadro);
+}
+
+// arrastar gira todos
+for (const c of cartoes) {
+  let x0 = null;
+  c.cv.addEventListener('pointerdown', (e) => { x0 = e.clientX; c.cv.setPointerCapture(e.pointerId); });
+  c.cv.addEventListener('pointermove', (e) => { if (x0 === null) return; giro += (e.clientX - x0) * 0.012; x0 = e.clientX; sujo = true; });
+  const fim = () => { x0 = null; };
+  c.cv.addEventListener('pointerup', fim); c.cv.addEventListener('pointercancel', fim);
+}
+const bPerto = document.getElementById('perto');
+bPerto.setAttribute('aria-pressed', String(perto));
+bPerto.addEventListener('click', () => { perto = !perto; bPerto.setAttribute('aria-pressed', String(perto)); sujo = true; });
+const bGirar = document.getElementById('girar');
+bGirar.addEventListener('click', () => { girando = !girando; bGirar.setAttribute('aria-pressed', String(girando)); });
+document.getElementById('voltar').addEventListener('click', () => { giro = 0; girando = false; bGirar.setAttribute('aria-pressed', 'false'); sujo = true; });
+for (const b of document.querySelectorAll('.amostra')) {
+  b.addEventListener('click', () => {
+    corLenco = b.dataset.cor;
+    for (const x of document.querySelectorAll('.amostra')) x.setAttribute('aria-pressed', String(x === b));
+    for (const k in modelos) for (const m of modelos[k].lencos || []) m.color.set(corLenco);
+    criarAtual(); sujo = true;
+  });
+}
+new ResizeObserver(() => { sujo = true; }).observe(lista);
+
+try {
+  criarAtual();
+  const glbs = JSON.parse(document.getElementById('glbs').textContent);
+  await Promise.all(OPCOES.filter((o) => glbs[o.id]).map((o) => carregarGlb(o.id, glbs[o.id])));
+  status.hidden = true;
+  requestAnimationFrame(quadro);
+  window.__pronto = true;
+} catch (e) {
+  console.error(e);
+  erro('Não foi possível carregar os modelos: ' + (e && e.message ? e.message : e));
+}
+</script>
+</body>
+</html>
